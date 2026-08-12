@@ -1,0 +1,44 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# C extensions
+*.so
+
+# Environment & Dependencies
+.venv/
+env/
+venv/
+ENV/
+node_modules/
+
+# IDE & OS files
+.idea/
+.vscode/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+
+# Large weights, dataset zips and training runs
+*.engine
+*.pt
+*.onnx
+*.zip
+Data/*.zip
+Data/train/
+Data/valid/
+Data/test/
+Data/export/
+Data/guns-knives-coco/
+Data/guns-knives-yolo/
+runs/
+evidence/*.mp4
+evidence/*.json
+!models/weights/.gitkeep
+
+# Local databases & logs
+*.sqlite3
+sentinel.db
+*.log

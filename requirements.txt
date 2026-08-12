@@ -1,0 +1,23 @@
+# --- Sentinel Edge AI Dependencies ---
+
+# Core & Deep Learning
+torch>=2.0.0
+torchvision>=0.15.0
+ultralytics>=8.0.0
+numpy>=1.24.0
+opencv-python>=4.8.0
+pillow>=9.5.0
+pyyaml>=6.0
+
+# Inference & Optimization (ONNX / TensorRT support)
+onnx>=1.14.0
+onnxruntime>=1.15.0
+
+# Backend & Async Communication
+fastapi>=0.100.0
+uvicorn[standard]>=0.22.0
+pydantic>=2.0.0
+websockets>=11.0
+
+# Telemetry & Performance Tracking
+psutil>=5.9.0

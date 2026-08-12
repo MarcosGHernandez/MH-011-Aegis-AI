@@ -1,0 +1,11 @@
+path: C:/Users/Predator Pro/OneDrive/Documents/Proyectos/Marcos_proyects/monitoreo_AI/Data
+train: train/images
+val: valid/images
+test: test/images
+nc: 1
+names:
+- weapon
+sentinel_metadata:
+  version: 1.0.0
+  task: Threat Detection
+  edge_target: TensorRT FP16 / YOLOv8-v10

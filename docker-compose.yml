@@ -1,0 +1,20 @@
+version: '3.8'
+
+services:
+  sentinel-core:
+    build: .
+    container_name: sentinel_core_ai
+    runtime: nvidia
+    environment:
+      - NVIDIA_VISIBLE_DEVICES=all
+      - NVIDIA_DRIVER_CAPABILITIES=compute,utility,video
+      - SENTINEL_VIDEO_SOURCE=0 # Default to USB webcam. Change to RTSP URL for IP cameras.
+    ports:
+      - "8000:8000"
+    volumes:
+      # Mount the evidence directory so videos are saved to the host machine
+      - ./evidence:/app/evidence
+      # Optional: Mount local devices for webcam access
+    devices:
+      - /dev/video0:/dev/video0
+    restart: unless-stopped
