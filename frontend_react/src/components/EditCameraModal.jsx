@@ -22,7 +22,7 @@ export default function EditCameraModal({ isOpen, camera, onClose, onUpdateCamer
     setLoading(true);
 
     try {
-      const res = await fetch(`http://127.0.0.1:8000/api/config/cameras/${camera.id}`, {
+      const res = await fetch(`/api/config/cameras/${camera.id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

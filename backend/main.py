@@ -13,6 +13,7 @@ from collections import deque
 from typing import Dict, Any, List, Optional, Tuple
 from contextlib import asynccontextmanager
 import json
+import torch
 
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect, BackgroundTasks, HTTPException
 from fastapi.responses import StreamingResponse, FileResponse, Response
@@ -130,8 +131,9 @@ async def video_evidence_recorder_worker():
             logger.error(f"Error in evidence recorder worker: {e}")
 
 
+@torch.inference_mode()
 def _run_pipeline_sync(inp_frame: np.ndarray):
-    """Executes YOLO detection & Pose estimation synchronously inside worker thread."""
+    """Executes YOLO detection & Pose estimation synchronously inside worker thread with GPU inference mode."""
     dets = detector.detect(inp_frame) if detector else []
     poses = pose_estimator.estimate(inp_frame) if pose_estimator else []
     return dets, poses
@@ -228,6 +230,24 @@ async def camera_inference_loop(camera_id: int):
                         "category": getattr(d, 'category', 'weapon')
                     } for d in detections
                 ],
+                "poses": [
+                    {
+                        "box": [
+                            max(0.0, min(1.0, float(p.bbox[0] / (frame.shape[1] or 640)))),
+                            max(0.0, min(1.0, float(p.bbox[1] / (frame.shape[0] or 480)))),
+                            max(0.0, min(1.0, float(p.bbox[2] / (frame.shape[1] or 640)))),
+                            max(0.0, min(1.0, float(p.bbox[3] / (frame.shape[0] or 480))))
+                        ],
+                        "confidence": float(p.confidence),
+                        "keypoints": [
+                            [
+                                max(0.0, min(1.0, float(kp[0] / (frame.shape[1] or 640)))),
+                                max(0.0, min(1.0, float(kp[1] / (frame.shape[0] or 480)))),
+                                float(kp[2])
+                            ] for kp in p.keypoints
+                        ]
+                    } for p in poses
+                ],
                 "fps": float(cam.stream.get_fps())
             }
             await manager.broadcast(metadata)
@@ -249,8 +269,14 @@ async def lifespan(app: FastAPI):
     global detector, pose_estimator, behavior_engine
 
     logger.info("==================================================")
-    logger.info("    INITIALIZING SENT-IA-NEL CORE AI PIPELINE     ")
+    logger.info("    INITIALIZING MH-011 AEGIS AI GPU PIPELINE     ")
     logger.info("==================================================")
+
+    # Hardware Acceleration & Threading Optimizations
+    cv2.setNumThreads(4)
+    if torch.cuda.is_available():
+        torch.backends.cudnn.benchmark = True
+        logger.info(f"NVIDIA GPU Acceleration Enabled on CUDA Device 0 ({torch.cuda.get_device_name(0)})")
 
     # Initialize Threat Detector (.engine preferred, .pt fallback)
     weights_path = ENGINE_WEIGHTS if os.path.exists(ENGINE_WEIGHTS) else PT_FALLBACK_WEIGHTS
@@ -359,21 +385,54 @@ async def get_health_status():
         active_websockets=len(manager.active_connections)
     )
 
+def generate_offline_placeholder(camera_name: str = "CAMERA", camera_id: int = 1) -> bytes:
+    """Generates a 640x480 dark C4 placeholder frame when camera is connecting or offline."""
+    img = np.zeros((480, 640, 3), dtype=np.uint8)
+    img[:] = (15, 23, 42)
+    for x in range(0, 640, 40):
+        cv2.line(img, (x, 0), (x, 480), (30, 41, 59), 1)
+    for y in range(0, 480, 40):
+        cv2.line(img, (0, y), (640, y), (30, 41, 59), 1)
+    
+    cv2.rectangle(img, (100, 140), (540, 340), (255, 42, 75), 2)
+    cv2.putText(img, "MH-011 AEGIS AI | C4 SOC", (160, 185), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 229, 255), 2)
+    cv2.putText(img, f"NODE #{camera_id}: {camera_name.upper()}", (140, 230), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (255, 255, 255), 1)
+    cv2.putText(img, "STATUS: STREAM CONNECTING...", (160, 275), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 42, 75), 1)
+    cv2.putText(img, "VERIFY DROIDCAM / RTSP NETWORK ENDPOINT", (135, 310), cv2.FONT_HERSHEY_SIMPLEX, 0.4, (148, 163, 184), 1)
+
+    _, buf = cv2.imencode('.jpg', img, [int(cv2.IMWRITE_JPEG_QUALITY), 80])
+    return buf.tobytes()
+
+
 async def video_generator(camera_id: int):
     """Generator function yielding MJPEG frames for a specific camera."""
     while True:
         if camera_id in active_cameras:
             cam = active_cameras[camera_id]
-            if cam.latest_jpeg_frame is not None:
+            current_frame = cam.latest_jpeg_frame
+            if current_frame is not None:
                 yield (b'--frame\r\n'
-                       b'Content-Type: image/jpeg\r\n\r\n' + cam.latest_jpeg_frame + b'\r\n')
-        await asyncio.sleep(0.01) # Approx 100fps max update rate
+                       b'Content-Type: image/jpeg\r\n\r\n' + current_frame + b'\r\n')
+                await asyncio.sleep(0.03)
+                continue
+            else:
+                placeholder = generate_offline_placeholder(cam.name, camera_id)
+                yield (b'--frame\r\n'
+                       b'Content-Type: image/jpeg\r\n\r\n' + placeholder + b'\r\n')
+                await asyncio.sleep(0.5)
+                continue
+        else:
+            placeholder = generate_offline_placeholder("NODE UNREGISTERED", camera_id)
+            yield (b'--frame\r\n'
+                   b'Content-Type: image/jpeg\r\n\r\n' + placeholder + b'\r\n')
+            await asyncio.sleep(1.0)
+            break
+        await asyncio.sleep(0.03)
+
 
 @app.get("/api/video_feed/{camera_id}")
 async def video_feed(camera_id: int):
     """Endpoint serving real-time MJPEG video stream for a specific camera."""
-    if camera_id not in active_cameras:
-        raise HTTPException(status_code=404, detail="Camera not found or not active")
     return StreamingResponse(video_generator(camera_id), media_type="multipart/x-mixed-replace; boundary=frame")
 
 

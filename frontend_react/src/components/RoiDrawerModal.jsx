@@ -16,7 +16,7 @@ export default function RoiDrawerModal({ isOpen, cameras, onClose, onSaveSuccess
   // Fetch current RoI config
   const fetchRoi = async () => {
     try {
-      const res = await fetch('http://127.0.0.1:8000/api/config/roi');
+      const res = await fetch('/api/config/roi');
       if (res.ok) {
         const data = await res.json();
         setSavedPolygons(data.roi_polygons || []);
@@ -118,7 +118,7 @@ export default function RoiDrawerModal({ isOpen, cameras, onClose, onSaveSuccess
     setLoading(true);
 
     try {
-      const res = await fetch('http://127.0.0.1:8000/api/config/roi', {
+      const res = await fetch('/api/config/roi', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ roi_polygons: newPolygons })
@@ -139,7 +139,7 @@ export default function RoiDrawerModal({ isOpen, cameras, onClose, onSaveSuccess
   const handleClearAll = async () => {
     setLoading(true);
     try {
-      const res = await fetch('http://127.0.0.1:8000/api/config/roi', {
+      const res = await fetch('/api/config/roi', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ roi_polygons: [] })

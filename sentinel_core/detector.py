@@ -118,6 +118,7 @@ class ThreatDetector:
         # Default for custom single-class trained weapon detectors
         return "weapon"
 
+    @torch.inference_mode()
     def detect(self, frame: np.ndarray) -> List[DetectionResult]:
         """Runs object detection inference on a single BGR image frame.
 

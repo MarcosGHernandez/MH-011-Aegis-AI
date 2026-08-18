@@ -62,6 +62,7 @@ class PoseEstimator:
         logger.info(f"Loading PoseEstimator model: {model_path} on device {self.device}")
         self.model = YOLO(model_path)
 
+    @torch.inference_mode()
     def estimate(self, frame: np.ndarray) -> List[PersonPose]:
         """Extracts 17 COCO keypoints for all detected persons in frame.
 

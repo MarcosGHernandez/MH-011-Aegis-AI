@@ -10,7 +10,7 @@ export default function EvidenceVaultModal({ isOpen, onClose }) {
   const fetchEvidence = async () => {
     setLoading(true);
     try {
-      const res = await fetch('http://127.0.0.1:8000/api/evidence');
+      const res = await fetch('/api/evidence');
       if (res.ok) {
         const data = await res.json();
         setClips(data);
@@ -36,7 +36,7 @@ export default function EvidenceVaultModal({ isOpen, onClose }) {
   const handleDelete = async (filename, e) => {
     e.stopPropagation();
     try {
-      const res = await fetch(`http://127.0.0.1:8000/api/evidence/${filename}`, {
+      const res = await fetch(`/api/evidence/${filename}`, {
         method: 'DELETE'
       });
       if (res.ok) {
@@ -101,8 +101,8 @@ export default function EvidenceVaultModal({ isOpen, onClose }) {
               </select>
 
               <a
-                href="http://127.0.0.1:8000/api/reports/export"
-                download="sent_ia_nel_audit_report.csv"
+                href="/api/reports/export"
+                download="aegis_ai_audit_report.csv"
                 target="_blank"
                 rel="noreferrer"
                 style={styles.exportBtn}
@@ -165,7 +165,7 @@ export default function EvidenceVaultModal({ isOpen, onClose }) {
                     controls
                     autoPlay
                     style={styles.videoPlayer}
-                    src={`http://127.0.0.1:8000${selectedClip.video_url}`}
+                    src={selectedClip.video_url}
                   />
                 </div>
 

@@ -9,7 +9,7 @@ export default function SettingsModal({ isOpen, onClose }) {
 
   const fetchThresholds = async () => {
     try {
-      const res = await fetch('http://127.0.0.1:8000/api/config/thresholds');
+      const res = await fetch('/api/config/thresholds');
       if (res.ok) {
         const data = await res.json();
         setConfThreshold(data.conf_threshold);
@@ -35,7 +35,7 @@ export default function SettingsModal({ isOpen, onClose }) {
     setMsg('');
 
     try {
-      const res = await fetch('http://127.0.0.1:8000/api/config/thresholds', {
+      const res = await fetch('/api/config/thresholds', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

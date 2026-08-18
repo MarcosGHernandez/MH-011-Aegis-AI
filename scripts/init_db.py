@@ -14,14 +14,15 @@ def init_db():
     db = SessionLocal()
     # Create default SuperAdmin
     admin = db.query(User).filter(User.username == "admin").first()
+    hashed_pw = get_password_hash("admin123")
     if not admin:
         logger.info("Creating default SuperAdmin user (admin:admin123)...")
-        hashed_pw = get_password_hash("admin123")
         new_admin = User(username="admin", hashed_password=hashed_pw, role="superadmin")
         db.add(new_admin)
-        db.commit()
     else:
-        logger.info("SuperAdmin already exists.")
+        logger.info("Updating SuperAdmin user with fast bcrypt hash...")
+        admin.hashed_password = hashed_pw
+    db.commit()
     
     db.close()
 

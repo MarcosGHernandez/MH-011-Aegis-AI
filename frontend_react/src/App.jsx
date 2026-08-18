@@ -41,7 +41,7 @@ export default function App() {
   // Fetch active cameras from backend
   const fetchCameras = async () => {
     try {
-      const res = await fetch('http://127.0.0.1:8000/api/config/cameras');
+      const res = await fetch('/api/config/cameras');
       if (res.ok) {
         const data = await res.json();
         setCameras(data);
@@ -55,7 +55,7 @@ export default function App() {
   // Check Backend Health
   const checkHealth = async () => {
     try {
-      const res = await fetch('http://127.0.0.1:8000/api/health');
+      const res = await fetch('/api/health');
       if (res.ok) {
         const data = await res.json();
         setEngineInfo(data.detector_engine.includes('TensorRT') ? 'TRT FP16' : 'PyTorch');
@@ -74,7 +74,9 @@ export default function App() {
     fetchCameras();
 
     const connectWs = () => {
-      const ws = new WebSocket('ws://127.0.0.1:8000/ws/telemetry');
+      const wsProtocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+      const wsHost = window.location.host || '127.0.0.1:8000';
+      const ws = new WebSocket(`${wsProtocol}//${wsHost}/ws/telemetry`);
       wsRef.current = ws;
 
       ws.onopen = () => {
@@ -128,15 +130,20 @@ export default function App() {
 
   const handleDeleteCamera = async (id) => {
     try {
-      const res = await fetch(`http://127.0.0.1:8000/api/config/cameras/${id}`, {
+      const res = await fetch(`/api/config/cameras/${id}`, {
         method: 'DELETE'
       });
       if (res.ok) {
-        addLog(`Camera ${id} removed.`, 'warning');
+        addLog(`Camera node #${id} deleted successfully.`, 'warning');
+        setTelemetryByCam((prev) => {
+          const updated = { ...prev };
+          delete updated[id];
+          return updated;
+        });
         fetchCameras();
       }
     } catch (e) {
-      addLog(`Failed to delete camera ${id}`, 'error');
+      addLog(`Failed to delete camera #${id}`, 'error');
     }
   };
 

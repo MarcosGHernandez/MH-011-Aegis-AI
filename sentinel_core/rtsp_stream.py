@@ -60,21 +60,52 @@ class RTSPStreamCapture:
         # For local webcams (0, 1), OpenCV requires an integer
         if str(self.stream_url).isdigit():
             source = int(self.stream_url)
-            # Use DirectShow backend on Windows for local webcams (much faster and avoids black frames)
+            # Try DirectShow backend on Windows for local webcams
             cap = cv2.VideoCapture(source, cv2.CAP_DSHOW)
-            if not cap.isOpened():
-                cap = cv2.VideoCapture(source) # Fallback to default
+            if cap.isOpened():
+                cap.set(cv2.CAP_PROP_FRAME_WIDTH, 640)
+                cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 480)
+                ret, test_frame = cap.read()
+                if ret and test_frame is not None and test_frame.size > 0:
+                    logger.info(f"Local webcam {source} connected via CAP_DSHOW ({test_frame.shape[1]}x{test_frame.shape[0]})")
+                    return cap
+                else:
+                    logger.warning(f"CAP_DSHOW opened webcam {source} but failed to read frame. Trying fallback...")
+                    cap.release()
+
+            # Fallback to default backend
+            cap = cv2.VideoCapture(source)
+            if cap.isOpened():
+                cap.set(cv2.CAP_PROP_FRAME_WIDTH, 640)
+                cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 480)
+                ret, test_frame = cap.read()
+                if ret and test_frame is not None and test_frame.size > 0:
+                    logger.info(f"Local webcam {source} connected via default backend ({test_frame.shape[1]}x{test_frame.shape[0]})")
+                    return cap
+                else:
+                    logger.warning(f"Default backend opened webcam {source} but failed to read frame.")
+                    cap.release()
+                    return None
+            else:
+                return None
         else:
-            source = self.stream_url
+            url_str = str(self.stream_url).strip()
+            if not url_str.startswith(("http://", "https://", "rtsp://", "rtsps://", "rtmp://")):
+                if ":" in url_str:
+                    source = f"http://{url_str}/video"
+                else:
+                    source = f"http://{url_str}:4747/video"
+                logger.info(f"Auto-formatted IP stream URL: '{url_str}' -> '{source}'")
+            else:
+                source = url_str
+
             cap = cv2.VideoCapture(source, cv2.CAP_FFMPEG)
             if not cap.isOpened():
                 cap = cv2.VideoCapture(source)
 
         if cap.isOpened():
-            # Only attempt to set buffersize on network streams, webcams might ignore it
-            if not isinstance(source, int):
-                cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
-            logger.info(f"Stream connected successfully: {self.stream_url}")
+            cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
+            logger.info(f"Network video stream connected successfully: {self.stream_url}")
             return cap
         else:
             logger.warning(f"Failed to connect to stream: {self.stream_url}")

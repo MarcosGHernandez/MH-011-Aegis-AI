@@ -8,10 +8,11 @@ export default function CameraCard({ camera, telemetryData, onEditCam, onDeleteC
   const [streamError, setStreamError] = useState(false);
   const [retryKey, setRetryKey] = useState(Date.now());
 
-  const streamUrl = `http://127.0.0.1:8000/api/video_feed/${camera.id}?t=${retryKey}`;
+  const streamUrl = `/api/video_feed/${camera.id}?t=${retryKey}`;
 
   const isAlert = telemetryData?.is_alert_triggered || false;
   const detections = telemetryData?.detections || [];
+  const poses = telemetryData?.poses || [];
   const fps = telemetryData?.fps || 0;
 
   const handleRetry = () => {
@@ -19,7 +20,23 @@ export default function CameraCard({ camera, telemetryData, onEditCam, onDeleteC
     setRetryKey(Date.now());
   };
 
-  // Render bounding boxes on Canvas
+  // COCO 17 Skeleton Connection Pairs
+  const SKELETON_PAIRS = [
+    [5, 6],   // Shoulders
+    [5, 7],   // L Shoulder -> L Elbow
+    [7, 9],   // L Elbow -> L Wrist
+    [6, 8],   // R Shoulder -> R Elbow
+    [8, 10],  // R Elbow -> R Wrist
+    [5, 11],  // L Shoulder -> L Hip
+    [6, 12],  // R Shoulder -> R Hip
+    [11, 12], // Hips
+    [11, 13], // L Hip -> L Knee
+    [13, 15], // L Knee -> L Ankle
+    [12, 14], // R Hip -> R Knee
+    [14, 16]  // R Knee -> R Ankle
+  ];
+
+  // Render bounding boxes & skeletal pose overlays on Canvas
   useEffect(() => {
     const canvas = canvasRef.current;
     const img = imgRef.current;
@@ -38,7 +55,71 @@ export default function CameraCard({ camera, telemetryData, onEditCam, onDeleteC
 
     ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-    // Draw detections by category
+    // 1. Draw Persons & Skeletal Poses
+    poses.forEach((pose) => {
+      const [normX1, normY1, normX2, normY2] = pose.box;
+      const x1 = normX1 * canvas.width;
+      const y1 = normY1 * canvas.height;
+      const x2 = normX2 * canvas.width;
+      const y2 = normY2 * canvas.height;
+      const w = x2 - x1;
+      const h = y2 - y1;
+
+      const personColor = '#00e5ff'; // Cyan for Persons
+
+      // Person Bounding Box
+      ctx.strokeStyle = personColor;
+      ctx.lineWidth = 2;
+      ctx.strokeRect(x1, y1, w, h);
+
+      // Corner Markers
+      const lineLen = Math.min(12, w / 4, h / 4);
+      ctx.fillStyle = personColor;
+      ctx.fillRect(x1, y1, lineLen, 3);
+      ctx.fillRect(x1, y1, 3, lineLen);
+      ctx.fillRect(x2 - lineLen, y1, lineLen, 3);
+      ctx.fillRect(x2 - 3, y1, 3, lineLen);
+      ctx.fillRect(x1, y2 - 3, lineLen, 3);
+      ctx.fillRect(x1, y2 - lineLen, 3, lineLen);
+      ctx.fillRect(x2 - lineLen, y2 - 3, lineLen, 3);
+      ctx.fillRect(x2 - 3, y2 - lineLen, 3, lineLen);
+
+      // Label Badge
+      const labelText = `PERSON ${(pose.confidence * 100).toFixed(0)}%`;
+      ctx.font = '700 11px "JetBrains Mono", monospace';
+      const textWidth = ctx.measureText(labelText).width;
+      ctx.fillRect(x1, y1 > 22 ? y1 - 22 : y1, textWidth + 10, 20);
+      ctx.fillStyle = '#05070a';
+      ctx.fillText(labelText, x1 + 5, y1 > 22 ? y1 - 8 : y1 + 14);
+
+      // Draw Skeleton Lines
+      if (pose.keypoints && pose.keypoints.length === 17) {
+        ctx.strokeStyle = '#00ff66'; // Glowing Green Skeleton
+        ctx.lineWidth = 2;
+        SKELETON_PAIRS.forEach(([p1, p2]) => {
+          const kp1 = pose.keypoints[p1];
+          const kp2 = pose.keypoints[p2];
+          if (kp1 && kp2 && kp1[2] > 0.3 && kp2[2] > 0.3) {
+            ctx.beginPath();
+            ctx.moveTo(kp1[0] * canvas.width, kp1[1] * canvas.height);
+            ctx.lineTo(kp2[0] * canvas.width, kp2[1] * canvas.height);
+            ctx.stroke();
+          }
+        });
+
+        // Keypoint Dots
+        pose.keypoints.forEach((kp) => {
+          if (kp[2] > 0.3) {
+            ctx.fillStyle = '#00e5ff';
+            ctx.beginPath();
+            ctx.arc(kp[0] * canvas.width, kp[1] * canvas.height, 3, 0, 2 * Math.PI);
+            ctx.fill();
+          }
+        });
+      }
+    });
+
+    // 2. Draw Object Detections (Weapons & Vehicles)
     detections.forEach((det) => {
       const [normX1, normY1, normX2, normY2] = det.box;
       const x1 = normX1 * canvas.width;
@@ -54,43 +135,37 @@ export default function CameraCard({ camera, telemetryData, onEditCam, onDeleteC
       );
 
       let boxColor = '#00ff66';
-      if (cat === 'person') boxColor = '#00e5ff'; // Cyan for Person
-      else if (cat === 'vehicle') boxColor = '#ffb700'; // Amber/Yellow for Vehicle
+      if (cat === 'person') boxColor = '#00e5ff';
+      else if (cat === 'vehicle') boxColor = '#ffb700'; // Amber/Yellow for Vehicles
       else if (cat === 'weapon') boxColor = '#ff2a4b'; // Red for Weapon Threat
 
       // Draw Box
       ctx.strokeStyle = boxColor;
-      ctx.lineWidth = 2;
+      ctx.lineWidth = 2.5;
       ctx.strokeRect(x1, y1, w, h);
 
-      // Draw Corner Markers for Cyberpunk aesthetic
+      // Corner Markers
       const lineLen = Math.min(12, w / 4, h / 4);
       ctx.fillStyle = boxColor;
-      // Top-Left
       ctx.fillRect(x1, y1, lineLen, 3);
       ctx.fillRect(x1, y1, 3, lineLen);
-      // Top-Right
       ctx.fillRect(x2 - lineLen, y1, lineLen, 3);
       ctx.fillRect(x2 - 3, y1, 3, lineLen);
-      // Bottom-Left
       ctx.fillRect(x1, y2 - 3, lineLen, 3);
       ctx.fillRect(x1, y2 - lineLen, 3, lineLen);
-      // Bottom-Right
       ctx.fillRect(x2 - lineLen, y2 - 3, lineLen, 3);
       ctx.fillRect(x2 - 3, y2 - lineLen, 3, lineLen);
 
-      // Draw Label Badge
+      // Label Badge
       ctx.fillStyle = boxColor;
       const labelText = `${det.label.toUpperCase()} ${(det.confidence * 100).toFixed(0)}%`;
       ctx.font = '700 11px "JetBrains Mono", monospace';
       const textWidth = ctx.measureText(labelText).width;
-
       ctx.fillRect(x1, y1 > 22 ? y1 - 22 : y1, textWidth + 10, 20);
-
       ctx.fillStyle = '#05070a';
       ctx.fillText(labelText, x1 + 5, y1 > 22 ? y1 - 8 : y1 + 14);
     });
-  }, [detections, streamError]);
+  }, [telemetryData, streamError]);
 
   return (
     <div ref={containerRef} style={{ ...styles.card, borderColor: isAlert ? '#ff2a4b' : 'rgba(0, 255, 102, 0.25)' }}>
