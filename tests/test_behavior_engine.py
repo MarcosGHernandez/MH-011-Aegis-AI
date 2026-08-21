@@ -54,8 +54,8 @@ def test_is_arm_extended():
     assert engine.is_arm_extended(pose, "right") is True
 
 
-def test_threat_evaluation_only_weapons_trigger_alert():
-    """Tests that weapon category triggers threat score, while person/vehicle detections do not."""
+def test_threat_evaluation_weapons_and_false_positive_suppression():
+    """Tests that held weapons trigger alerts, while unheld low-confidence noise is suppressed."""
     engine = BehaviorEngine(alert_threshold=0.70)
 
     person_det = DetectionResult(
@@ -64,7 +64,8 @@ def test_threat_evaluation_only_weapons_trigger_alert():
         confidence=0.90,
         class_id=0,
         class_name="person",
-        category="person"
+        category="person",
+        sub_type="person"
     )
 
     vehicle_det = DetectionResult(
@@ -73,24 +74,46 @@ def test_threat_evaluation_only_weapons_trigger_alert():
         confidence=0.88,
         class_id=2,
         class_name="car",
-        category="vehicle"
+        category="vehicle",
+        sub_type="vehicle"
     )
 
-    # 1. Evaluation with ONLY Person and Vehicle -> Must be SAFE (threat_level < alert_threshold)
+    # 1. Evaluation with ONLY Person and Vehicle -> Must be SAFE
     eval_safe = engine.evaluate(detections=[person_det, vehicle_det], poses=[])
     assert eval_safe.is_alert_triggered is False
     assert eval_safe.threat_level < 0.70
 
-    # 2. Evaluation WITH Weapon Detection -> Must Trigger ALERT
-    weapon_det = DetectionResult(
+    # 2. Evaluation with UNHELD low-to-medium confidence object (e.g. table leg or tube) -> Must be SUPPRESSED (threat = 0.0)
+    unheld_tube_det = DetectionResult(
         bbox=(0, 0, 10, 10),
-        bbox_normalized=(0.2, 0.2, 0.4, 0.4),
-        confidence=0.92,
+        bbox_normalized=(0.8, 0.8, 0.9, 0.9),
+        confidence=0.45,
+        class_id=1,
+        class_name="weapon",
+        category="weapon",
+        sub_type="firearm",
+        is_held=False
+    )
+    eval_unheld = engine.evaluate(detections=[unheld_tube_det], poses=[])
+    assert eval_unheld.threat_level == 0.0
+    assert eval_unheld.is_alert_triggered is False
+
+    # 3. Evaluation with HELD Weapon (near wrist keypoint) -> Must Trigger ALERT
+    kpts = [[0.0, 0.0, 0.0] for _ in range(17)]
+    kpts[KEYPOINT_RIGHT_WRIST] = [0.25, 0.25, 0.9] # Wrist right near weapon
+    held_pose = PersonPose(keypoints=kpts, bbox=(0.1, 0.1, 0.5, 0.8), confidence=0.95)
+
+    held_weapon_det = DetectionResult(
+        bbox=(0, 0, 10, 10),
+        bbox_normalized=(0.22, 0.22, 0.28, 0.28),
+        confidence=0.88,
         class_id=1,
         class_name="pistol",
-        category="weapon"
+        category="weapon",
+        sub_type="firearm"
     )
 
-    eval_threat = engine.evaluate(detections=[person_det, weapon_det], poses=[])
-    assert eval_threat.is_alert_triggered is True
-    assert eval_threat.threat_level >= 0.70
+    eval_held = engine.evaluate(detections=[held_weapon_det], poses=[held_pose])
+    assert held_weapon_det.is_held is True
+    assert eval_held.is_alert_triggered is True
+    assert eval_held.threat_level >= 0.70

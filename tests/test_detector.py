@@ -46,9 +46,26 @@ def test_detection_result_dataclass():
         confidence=0.85,
         class_id=0,
         class_name="pistol",
-        category="weapon"
+        category="weapon",
+        sub_type="firearm",
+        is_held=True
     )
     assert det.confidence == 0.85
     assert det.class_name == "pistol"
     assert det.category == "weapon"
+    assert det.sub_type == "firearm"
+    assert det.is_held is True
     assert det.bbox_normalized == (0.1, 0.1, 0.2, 0.2)
+
+
+def test_determine_sub_type():
+    """Tests subtype determination for firearms and bladed weapons."""
+    detector = ThreatDetector.__new__(ThreatDetector)
+
+    assert detector.determine_sub_type("pistol", "weapon", 50, 40) == "firearm"
+    assert detector.determine_sub_type("rifle", "weapon", 120, 30) == "firearm"
+    assert detector.determine_sub_type("knife", "weapon", 80, 20) == "bladed"
+    assert detector.determine_sub_type("cuchillo", "weapon", 70, 15) == "bladed"
+    assert detector.determine_sub_type("machete", "weapon", 110, 25) == "bladed"
+    assert detector.determine_sub_type("person", "person", 50, 100) == "person"
+    assert detector.determine_sub_type("car", "vehicle", 100, 80) == "vehicle"

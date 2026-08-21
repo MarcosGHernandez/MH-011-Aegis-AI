@@ -227,7 +227,9 @@ async def camera_inference_loop(camera_id: int):
                         "confidence": float(d.confidence),
                         "class_id": int(d.class_id),
                         "label": d.class_name,
-                        "category": getattr(d, 'category', 'weapon')
+                        "category": getattr(d, 'category', 'weapon'),
+                        "sub_type": getattr(d, 'sub_type', 'firearm'),
+                        "is_held": getattr(d, 'is_held', False)
                     } for d in detections
                 ],
                 "poses": [

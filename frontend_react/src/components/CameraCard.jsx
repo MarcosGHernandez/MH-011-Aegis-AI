@@ -134,14 +134,31 @@ export default function CameraCard({ camera, telemetryData, onEditCam, onDeleteC
         ['person', 'persona'].some(k => det.label.toLowerCase().includes(k)) ? 'person' : 'weapon'
       );
 
+      const subType = det.sub_type || (det.label.toLowerCase().includes('knife') || det.label.toLowerCase().includes('cuchillo') ? 'bladed' : 'firearm');
+      const isHeld = det.is_held || false;
+
       let boxColor = '#00ff66';
-      if (cat === 'person') boxColor = '#00e5ff';
-      else if (cat === 'vehicle') boxColor = '#ffb700'; // Amber/Yellow for Vehicles
-      else if (cat === 'weapon') boxColor = '#ff2a4b'; // Red for Weapon Threat
+      let typeLabel = det.label.toUpperCase();
+
+      if (cat === 'person') {
+        boxColor = '#00e5ff';
+        typeLabel = 'PERSON';
+      } else if (cat === 'vehicle') {
+        boxColor = '#ffb700'; // Amber/Yellow for Vehicles
+        typeLabel = 'VEHICLE';
+      } else if (cat === 'weapon') {
+        if (subType === 'bladed') {
+          boxColor = '#ff6b35'; // Bright Orange-Red for Bladed Weapons
+          typeLabel = isHeld ? 'HELD BLADED WEAPON' : 'BLADED WEAPON';
+        } else {
+          boxColor = '#ff2a4b'; // Threat Red for Firearms
+          typeLabel = isHeld ? 'HELD FIREARM' : 'FIREARM';
+        }
+      }
 
       // Draw Box
       ctx.strokeStyle = boxColor;
-      ctx.lineWidth = 2.5;
+      ctx.lineWidth = isHeld ? 3.0 : 2.0;
       ctx.strokeRect(x1, y1, w, h);
 
       // Corner Markers
@@ -158,7 +175,7 @@ export default function CameraCard({ camera, telemetryData, onEditCam, onDeleteC
 
       // Label Badge
       ctx.fillStyle = boxColor;
-      const labelText = `${det.label.toUpperCase()} ${(det.confidence * 100).toFixed(0)}%`;
+      const labelText = `${typeLabel} ${(det.confidence * 100).toFixed(0)}%`;
       ctx.font = '700 11px "JetBrains Mono", monospace';
       const textWidth = ctx.measureText(labelText).width;
       ctx.fillRect(x1, y1 > 22 ? y1 - 22 : y1, textWidth + 10, 20);

@@ -196,6 +196,50 @@ class BehaviorEngine:
 
         return False
 
+    def correlate_weapon_proximity(
+        self,
+        detections: List[DetectionResult],
+        poses: List[PersonPose]
+    ) -> None:
+        """Correlates detected weapons with nearby person skeletal keypoints (wrists/hands).
+
+        Tags detection.is_held = True if weapon is located near a person's wrist or body.
+        """
+        for det in detections:
+            if getattr(det, "category", "") != "weapon":
+                continue
+
+            wx = (det.bbox_normalized[0] + det.bbox_normalized[2]) / 2.0
+            wy = (det.bbox_normalized[1] + det.bbox_normalized[3]) / 2.0
+            det.is_held = False
+
+            for pose in poses:
+                kpts = pose.keypoints
+                # Check left wrist (idx 9) and right wrist (idx 10)
+                l_wrist = kpts[KEYPOINT_LEFT_WRIST] if len(kpts) > KEYPOINT_LEFT_WRIST else None
+                r_wrist = kpts[KEYPOINT_RIGHT_WRIST] if len(kpts) > KEYPOINT_RIGHT_WRIST else None
+
+                wrist_near = False
+                for wrist in [l_wrist, r_wrist]:
+                    if wrist and wrist[2] > 0.25:
+                        dist = math.sqrt((wx - wrist[0]) ** 2 + (wy - wrist[1]) ** 2)
+                        if dist < 0.20:
+                            wrist_near = True
+                            break
+
+                # Also check bounding box overlap with person
+                p_box = getattr(pose, "bbox_normalized", None)
+                overlap = False
+                if p_box:
+                    # Check if weapon center is inside or immediately adjacent to person box
+                    if (p_box[0] - 0.05 <= wx <= p_box[2] + 0.05 and
+                        p_box[1] - 0.05 <= wy <= p_box[3] + 0.05):
+                        overlap = True
+
+                if wrist_near or overlap:
+                    det.is_held = True
+                    break
+
     def evaluate(self, detections: List[DetectionResult], poses: List[PersonPose]) -> ThreatEvaluation:
         """Evaluates overall threat level and generates alert metadata.
 
@@ -211,19 +255,36 @@ class BehaviorEngine:
         extended_arms = False
         roi_violation = self.check_roi_intrusion(detections, poses)
 
-        # Check arm extension in poses
+        # 1. Correlate weapons with human hand/wrist keypoints
+        self.correlate_weapon_proximity(detections, poses)
+
+        # 2. Check arm extension in poses
         for pose in poses:
             if self.is_arm_extended(pose, "left") or self.is_arm_extended(pose, "right"):
                 extended_arms = True
                 break
 
-        # Object threat assessment - ONLY evaluate actual weapon detections
+        # 3. Object threat assessment - ONLY evaluate actual weapon detections
         weapon_detections = [d for d in detections if getattr(d, 'category', 'weapon') == 'weapon']
 
         if weapon_detections:
-            max_conf = max(d.confidence for d in weapon_detections)
-            base_threat = max_conf * 0.8
-            reasons.append(f"Weapon object detected (Max Confidence: {max_conf:.2f})")
+            held_weapons = [d for d in weapon_detections if getattr(d, 'is_held', False)]
+            unheld_weapons = [d for d in weapon_detections if not getattr(d, 'is_held', False)]
+
+            if held_weapons:
+                max_conf = max(d.confidence for d in held_weapons)
+                sub_type = getattr(held_weapons[0], 'sub_type', 'firearm')
+                base_threat = max_conf * 0.85
+                reasons.append(f"Active weapon in hand: {sub_type.upper()} (Confidence: {max_conf:.2f})")
+            elif unheld_weapons:
+                # If weapon is unheld (e.g. static furniture, tube or unattended weapon)
+                max_unheld_conf = max(d.confidence for d in unheld_weapons)
+                if max_unheld_conf >= 0.70:
+                    base_threat = max_unheld_conf * 0.50
+                    reasons.append(f"Unattended weapon object detected on surface (Confidence: {max_unheld_conf:.2f})")
+                else:
+                    # Suppress low-to-medium confidence static noise (tubes, furniture legs)
+                    base_threat = 0.0
 
             # Contextual Filter: Reduce knife alert in kitchen/food environment if no aggressive arm vector
             for d in weapon_detections:
@@ -232,12 +293,16 @@ class BehaviorEngine:
                         base_threat *= 0.3
                         reasons.append("Contextual Filter: Benign kitchen environment without aggressive aiming posture.")
 
-        # Arm extension threat multiplier
+        # 4. Aiming / Arm extension threat multiplier
         if extended_arms:
-            base_threat += 0.35
-            reasons.append("Aggressive posture: Aiming extended arm vector (~180 deg) detected.")
+            if weapon_detections and any(getattr(d, 'is_held', False) for d in weapon_detections):
+                base_threat = max(base_threat + 0.35, 0.95)
+                reasons.append("Critical threat: Active weapon aiming posture (~180 deg) confirmed.")
+            else:
+                base_threat += 0.25
+                reasons.append("Suspicious posture: Extended arm vector (~180 deg) detected.")
 
-        # RoI intrusion threat multiplier
+        # 5. RoI intrusion threat multiplier
         if roi_violation:
             base_threat += 0.25
             reasons.append("Restricted Zone (RoI) intrusion detected.")
