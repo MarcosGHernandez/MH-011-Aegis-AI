@@ -92,12 +92,20 @@ class RTSPStreamCapture:
             url_str = str(self.stream_url).strip()
             if not url_str.startswith(("http://", "https://", "rtsp://", "rtsps://", "rtmp://")):
                 if ":" in url_str:
-                    source = f"http://{url_str}/video"
+                    host, port_path = url_str.split(":", 1)
+                    if "/" not in port_path:
+                        source = f"http://{host}:{port_path}/video"
+                    else:
+                        source = f"http://{url_str}"
                 else:
                     source = f"http://{url_str}:4747/video"
                 logger.info(f"Auto-formatted IP stream URL: '{url_str}' -> '{source}'")
             else:
                 source = url_str
+                # If it's a DroidCam HTTP URL without /video path, append /video
+                if ":4747" in source and not source.endswith(("/video", "/mjpegfeed")):
+                    source = source.rstrip("/") + "/video"
+                    logger.info(f"Normalized DroidCam endpoint: '{url_str}' -> '{source}'")
 
             cap = cv2.VideoCapture(source, cv2.CAP_FFMPEG)
             if not cap.isOpened():

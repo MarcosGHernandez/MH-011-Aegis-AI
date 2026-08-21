@@ -212,7 +212,11 @@ export default function CameraCard({ camera, telemetryData, onEditCam, onDeleteC
               src={streamUrl}
               alt={`Feed Camera ${camera.id}`}
               style={styles.videoImg}
-              onError={() => setStreamError(true)}
+              onLoad={() => setStreamError(false)}
+              onError={() => {
+                console.warn(`Stream load retry on Camera ${camera.id}`);
+                setTimeout(() => setRetryKey(Date.now()), 2500);
+              }}
             />
             <canvas ref={canvasRef} style={styles.overlayCanvas} />
             <div style={styles.crosshair} />
@@ -276,14 +280,16 @@ const styles = {
   },
   videoImg: {
     width: '100%', height: '100%',
-    objectFit: 'fill',
-    position: 'absolute', top: 0, left: 0
+    objectFit: 'cover',
+    position: 'absolute', top: 0, left: 0,
+    display: 'block',
+    zIndex: 1
   },
   overlayCanvas: {
     position: 'absolute', top: 0, left: 0,
     width: '100%', height: '100%',
     pointerEvents: 'none',
-    zIndex: 2
+    zIndex: 3
   },
   crosshair: {
     position: 'absolute', top: '50%', left: '50%',

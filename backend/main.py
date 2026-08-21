@@ -405,26 +405,38 @@ def generate_offline_placeholder(camera_name: str = "CAMERA", camera_id: int = 1
 
 
 async def video_generator(camera_id: int):
-    """Generator function yielding MJPEG frames for a specific camera."""
+    """Generator function yielding compliant MJPEG multipart frames for a specific camera."""
     while True:
         if camera_id in active_cameras:
             cam = active_cameras[camera_id]
             current_frame = cam.latest_jpeg_frame
             if current_frame is not None:
-                yield (b'--frame\r\n'
-                       b'Content-Type: image/jpeg\r\n\r\n' + current_frame + b'\r\n')
+                yield (
+                    b'--frame\r\n'
+                    b'Content-Type: image/jpeg\r\n'
+                    b'Content-Length: ' + str(len(current_frame)).encode() + b'\r\n\r\n' +
+                    current_frame + b'\r\n'
+                )
                 await asyncio.sleep(0.03)
                 continue
             else:
                 placeholder = generate_offline_placeholder(cam.name, camera_id)
-                yield (b'--frame\r\n'
-                       b'Content-Type: image/jpeg\r\n\r\n' + placeholder + b'\r\n')
+                yield (
+                    b'--frame\r\n'
+                    b'Content-Type: image/jpeg\r\n'
+                    b'Content-Length: ' + str(len(placeholder)).encode() + b'\r\n\r\n' +
+                    placeholder + b'\r\n'
+                )
                 await asyncio.sleep(0.5)
                 continue
         else:
             placeholder = generate_offline_placeholder("NODE UNREGISTERED", camera_id)
-            yield (b'--frame\r\n'
-                   b'Content-Type: image/jpeg\r\n\r\n' + placeholder + b'\r\n')
+            yield (
+                b'--frame\r\n'
+                b'Content-Type: image/jpeg\r\n'
+                b'Content-Length: ' + str(len(placeholder)).encode() + b'\r\n\r\n' +
+                placeholder + b'\r\n'
+            )
             await asyncio.sleep(1.0)
             break
         await asyncio.sleep(0.03)
@@ -433,7 +445,16 @@ async def video_generator(camera_id: int):
 @app.get("/api/video_feed/{camera_id}")
 async def video_feed(camera_id: int):
     """Endpoint serving real-time MJPEG video stream for a specific camera."""
-    return StreamingResponse(video_generator(camera_id), media_type="multipart/x-mixed-replace; boundary=frame")
+    return StreamingResponse(
+        video_generator(camera_id),
+        media_type="multipart/x-mixed-replace; boundary=frame",
+        headers={
+            "Cache-Control": "no-cache, no-store, must-revalidate",
+            "Pragma": "no-cache",
+            "Expires": "0",
+            "Connection": "keep-alive"
+        }
+    )
 
 
 
