@@ -196,9 +196,71 @@ async def camera_inference_loop(camera_id: int):
                 # Asynchronously dispatch alert to webhooks / Telegram
                 asyncio.create_task(dispatcher.dispatch_alert(alert_meta))
             
-            # --- OUTPUT ENCODING ---
+            # --- OUTPUT ENCODING WITH BURNED-IN TACTICAL HUD ---
+            display_frame = frame.copy()
+            h, w = display_frame.shape[:2]
+
+            # 1. Draw 17-point COCO Skeletons
+            for pose in poses:
+                kpts = pose.keypoints
+                for p1, p2 in [
+                    (5, 6), (5, 7), (7, 9), (6, 8), (8, 10),
+                    (5, 11), (6, 12), (11, 12), (11, 13), (13, 15),
+                    (12, 14), (14, 16)
+                ]:
+                    if p1 < len(kpts) and p2 < len(kpts):
+                        kp1, kp2 = kpts[p1], kpts[p2]
+                        if len(kp1) >= 3 and len(kp2) >= 3 and kp1[2] > 0.3 and kp2[2] > 0.3:
+                            pt1 = (int(kp1[0]), int(kp1[1]))
+                            pt2 = (int(kp2[0]), int(kp2[1]))
+                            cv2.line(display_frame, pt1, pt2, (0, 255, 102), 2, cv2.LINE_AA)
+                for kp in kpts:
+                    if len(kp) >= 3 and kp[2] > 0.3:
+                        cv2.circle(display_frame, (int(kp[0]), int(kp[1])), 4, (255, 229, 0), -1, cv2.LINE_AA)
+
+            # 2. Draw Object Detections (Persons, Vehicles, Weapons)
+            for det in detections:
+                x1, y1, x2, y2 = [int(v) for v in det.bbox]
+                cat = getattr(det, 'category', 'weapon')
+                sub_type = getattr(det, 'sub_type', 'firearm')
+                is_held = getattr(det, 'is_held', False)
+
+                if cat == 'person':
+                    color = (255, 229, 0) # Cyan (BGR)
+                    label = f"PERSON {int(det.confidence * 100)}%"
+                elif cat == 'vehicle':
+                    color = (0, 183, 255) # Amber (BGR)
+                    label = f"VEHICLE {int(det.confidence * 100)}%"
+                else: # Weapon
+                    if sub_type == 'bladed':
+                        color = (53, 107, 255) # Orange-Red (BGR)
+                        label = f"{'HELD ' if is_held else ''}BLADED WEAPON {int(det.confidence * 100)}%"
+                    else:
+                        color = (75, 42, 255) # Threat Red (BGR)
+                        label = f"{'HELD ' if is_held else ''}FIREARM {int(det.confidence * 100)}%"
+
+                # Bounding Box
+                cv2.rectangle(display_frame, (x1, y1), (x2, y2), color, 2, cv2.LINE_AA)
+                
+                # Cyber Corner Markers
+                corner_len = min(14, max(4, (x2 - x1) // 4), max(4, (y2 - y1) // 4))
+                cv2.line(display_frame, (x1, y1), (x1 + corner_len, y1), color, 3)
+                cv2.line(display_frame, (x1, y1), (x1, y1 + corner_len), color, 3)
+                cv2.line(display_frame, (x2, y1), (x2 - corner_len, y1), color, 3)
+                cv2.line(display_frame, (x2, y1), (x2, y1 + corner_len), color, 3)
+                cv2.line(display_frame, (x1, y2), (x1 + corner_len, y2), color, 3)
+                cv2.line(display_frame, (x1, y2), (x1, y2 - corner_len), color, 3)
+                cv2.line(display_frame, (x2, y2), (x2 - corner_len, y2), color, 3)
+                cv2.line(display_frame, (x2, y2), (x2, y2 - corner_len), color, 3)
+
+                # Verification Badge
+                label_y = y1 - 8 if y1 > 25 else y1 + 18
+                (tw, th), _ = cv2.getTextSize(label, cv2.FONT_HERSHEY_SIMPLEX, 0.45, 1)
+                cv2.rectangle(display_frame, (x1, label_y - th - 4), (x1 + tw + 6, label_y + 4), color, -1)
+                cv2.putText(display_frame, label, (x1 + 3, label_y), cv2.FONT_HERSHEY_SIMPLEX, 0.45, (5, 7, 10), 1, cv2.LINE_AA)
+
             encode_param = [int(cv2.IMWRITE_JPEG_QUALITY), 80]
-            success, buffer = cv2.imencode('.jpg', frame, encode_param)
+            success, buffer = cv2.imencode('.jpg', display_frame, encode_param)
             if success:
                 cam.latest_jpeg_frame = buffer.tobytes()
             
