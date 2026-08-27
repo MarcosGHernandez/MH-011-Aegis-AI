@@ -221,8 +221,8 @@ class BehaviorEngine:
 
                 wrist_near = False
                 for wrist in [l_wrist, r_wrist]:
-                    if wrist and wrist[2] > 0.25:
-                        dist = math.sqrt((wx - wrist[0]) ** 2 + (wy - wrist[1]) ** 2)
+                    if wrist is not None and len(wrist) >= 3 and wrist[2] > 0.25:
+                        dist = math.sqrt((wx - float(wrist[0])) ** 2 + (wy - float(wrist[1])) ** 2)
                         if dist < 0.20:
                             wrist_near = True
                             break
