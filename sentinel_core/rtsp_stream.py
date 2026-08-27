@@ -88,6 +88,16 @@ class RTSPStreamCapture:
                     return None
             else:
                 return None
+        elif os.path.isfile(str(self.stream_url)):
+            # Direct support for local test videos (.mp4, .avi, etc.)
+            source = str(self.stream_url)
+            cap = cv2.VideoCapture(source)
+            if cap.isOpened():
+                logger.info(f"Local video file opened for simulation: {source}")
+                return cap
+            else:
+                logger.warning(f"Failed to open video file: {source}")
+                return None
         else:
             url_str = str(self.stream_url).strip()
             if not url_str.startswith(("http://", "https://", "rtsp://", "rtsps://", "rtmp://")):
@@ -121,6 +131,7 @@ class RTSPStreamCapture:
 
     def _capture_loop(self) -> None:
         """Background thread loop capturing frames and dropping obsolete ones."""
+        is_file = os.path.isfile(str(self.stream_url))
         while self._running:
             if self._cap is None or not self._cap.isOpened():
                 logger.info(f"Attempting reconnection to: {self.stream_url}")
@@ -131,12 +142,20 @@ class RTSPStreamCapture:
 
             ret, frame = self._cap.read()
             if not ret or frame is None:
-                logger.warning("Frame read failed or stream lost. Reconnecting...")
-                if self._cap is not None:
-                    self._cap.release()
-                    self._cap = None
-                time.sleep(self.reconnect_delay)
-                continue
+                if is_file and self._cap is not None:
+                    # Seamlessly loop local video file
+                    self._cap.set(cv2.CAP_PROP_POS_FRAMES, 0)
+                    ret, frame = self._cap.read()
+                    if not ret or frame is None:
+                        time.sleep(self.reconnect_delay)
+                        continue
+                else:
+                    logger.warning("Frame read failed or stream lost. Reconnecting...")
+                    if self._cap is not None:
+                        self._cap.release()
+                        self._cap = None
+                    time.sleep(self.reconnect_delay)
+                    continue
 
             # Update latest frame in a thread-safe manner
             now = time.perf_counter()
@@ -148,9 +167,8 @@ class RTSPStreamCapture:
             with self._frame_lock:
                 self._latest_frame = frame
                 
-            # Throttle file playback to ~30 FPS so it doesn't end instantly
-            # Real RTSP streams block on .read() anyway, so sleep is harmless
-            if self.stream_url.endswith('.mp4'):
+            # Throttle file playback to ~30 FPS (33ms) so video plays at natural speed
+            if is_file or str(self.stream_url).endswith(('.mp4', '.avi', '.mkv', '.mov')):
                 time.sleep(0.033)
 
     def start(self) -> "RTSPStreamCapture":
