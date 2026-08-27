@@ -215,17 +215,17 @@ def create_social_media_banner(screen_path, output_filename):
 def main():
     print("Generating complete social media & publication device mockups with verified HUD bounding boxes...")
     
-    # Use verified captures with HUD bounding boxes and skeleton overlays
-    shot_1 = os.path.join(ARTIFACT_DIR, "dashboard_detections_verified_1787871719005.png")
+    # Use verified captures with active weapon and person HUD bounding boxes
+    shot_1 = os.path.join(ARTIFACT_DIR, "dashboard_detections_live_1787873406178.png")
     if not os.path.exists(shot_1):
-        shot_1 = os.path.join(ARTIFACT_DIR, "dashboard_loop_1_1787871874403.png")
+        shot_1 = os.path.join(ARTIFACT_DIR, "dashboard_detections_scrolled_1787873416705.png")
 
     create_studio_display_mockup(shot_1, "mockup_dual_video_studio_display.jpg", "MH-011 Aegis AI | Live SOC Multi-Stream Matrix (30 FPS)")
     create_macbook_pro_mockup(shot_1, "mockup_dual_video_macbook_pro.jpg", "MH-011 Aegis AI | Tactical Laptop C4 Monitoring Station")
     create_social_media_banner(shot_1, "mockup_social_media_showcase_banner.jpg")
 
-    # Scrolled/Alternative Loop view
-    shot_2 = os.path.join(ARTIFACT_DIR, "dashboard_loop_1_1787871874403.png")
+    # Scrolled/Centered view with Person Skeleton and Weapon
+    shot_2 = os.path.join(ARTIFACT_DIR, "dashboard_detections_scrolled_1787873416705.png")
     if not os.path.exists(shot_2):
         shot_2 = shot_1
     create_studio_display_mockup(shot_2, "mockup_dual_video_matrix_scrolled.jpg", "MH-011 Aegis AI | Multi-Camera Matrix & Active Threat Telemetry")
