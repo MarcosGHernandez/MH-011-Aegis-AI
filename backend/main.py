@@ -200,8 +200,30 @@ async def camera_inference_loop(camera_id: int):
             display_frame = frame.copy()
             h, w = display_frame.shape[:2]
 
-            # 1. Draw 17-point COCO Skeletons
+            # 1. Draw 17-point COCO Skeletons & Person Bounding Boxes
             for pose in poses:
+                if pose.confidence > 0.30:
+                    px1, py1, px2, py2 = [int(v) for v in pose.bbox]
+                    p_color = (255, 229, 0) # Cyan in BGR
+                    # Draw clean person box & cyber corners
+                    cv2.rectangle(display_frame, (px1, py1), (px2, py2), p_color, 2, cv2.LINE_AA)
+                    c_len = min(14, max(4, (px2 - px1) // 4), max(4, (py2 - py1) // 4))
+                    cv2.line(display_frame, (px1, py1), (px1 + c_len, py1), p_color, 3)
+                    cv2.line(display_frame, (px1, py1), (px1, py1 + c_len), p_color, 3)
+                    cv2.line(display_frame, (px2, py1), (px2 - c_len, py1), p_color, 3)
+                    cv2.line(display_frame, (px2, py1), (px2, py1 + c_len), p_color, 3)
+                    cv2.line(display_frame, (px1, py2), (px1 + c_len, py2), p_color, 3)
+                    cv2.line(display_frame, (px1, py2), (px1, py2 - c_len), p_color, 3)
+                    cv2.line(display_frame, (px2, py2), (px2 - c_len, py2), p_color, 3)
+                    cv2.line(display_frame, (px2, py2), (px2, py2 - c_len), p_color, 3)
+
+                    # Person Badge
+                    p_label = f"PERSON {int(pose.confidence * 100)}%"
+                    (ptw, pth), _ = cv2.getTextSize(p_label, cv2.FONT_HERSHEY_SIMPLEX, 0.45, 1)
+                    p_lbl_y = py1 - 8 if py1 > 22 else py1 + 18
+                    cv2.rectangle(display_frame, (px1, p_lbl_y - pth - 3), (px1 + ptw + 6, p_lbl_y + 3), p_color, -1)
+                    cv2.putText(display_frame, p_label, (px1 + 3, p_lbl_y), cv2.FONT_HERSHEY_SIMPLEX, 0.45, (5, 7, 10), 1, cv2.LINE_AA)
+
                 kpts = pose.keypoints
                 for p1, p2 in [
                     (5, 6), (5, 7), (7, 9), (6, 8), (8, 10),

@@ -213,24 +213,24 @@ def create_social_media_banner(screen_path, output_filename):
 
 
 def main():
-    print("Generating complete social media & publication device mockups with verified HUD bounding boxes...")
+    print("Generating pristine, noise-free HD social media & publication device mockups...")
     
-    # Use verified captures with active weapon and person HUD bounding boxes
-    shot_1 = os.path.join(ARTIFACT_DIR, "dashboard_detections_live_1787873406178.png")
+    # Use crystal-clear 1080p benchmark surveillance captures
+    shot_1 = os.path.join(ARTIFACT_DIR, "c4_matrix_full_1787874050409.png")
     if not os.path.exists(shot_1):
-        shot_1 = os.path.join(ARTIFACT_DIR, "dashboard_detections_scrolled_1787873416705.png")
+        shot_1 = os.path.join(ARTIFACT_DIR, "c4_matrix_scroll_1787874069252.png")
 
-    create_studio_display_mockup(shot_1, "mockup_dual_video_studio_display.jpg", "MH-011 Aegis AI | Live SOC Multi-Stream Matrix (30 FPS)")
+    create_studio_display_mockup(shot_1, "mockup_dual_video_studio_display.jpg", "MH-011 Aegis AI | Live SOC Multi-Stream Matrix (1080p HD)")
     create_macbook_pro_mockup(shot_1, "mockup_dual_video_macbook_pro.jpg", "MH-011 Aegis AI | Tactical Laptop C4 Monitoring Station")
     create_social_media_banner(shot_1, "mockup_social_media_showcase_banner.jpg")
 
-    # Scrolled/Centered view with Person Skeleton and Weapon
-    shot_2 = os.path.join(ARTIFACT_DIR, "dashboard_detections_scrolled_1787873416705.png")
+    # Scrolled/Centered HD view
+    shot_2 = os.path.join(ARTIFACT_DIR, "c4_matrix_scroll_1787874069252.png")
     if not os.path.exists(shot_2):
         shot_2 = shot_1
     create_studio_display_mockup(shot_2, "mockup_dual_video_matrix_scrolled.jpg", "MH-011 Aegis AI | Multi-Camera Matrix & Active Threat Telemetry")
 
-    print("All social media and publication mockups generated successfully with verified bounding boxes!")
+    print("All HD social media and publication mockups generated successfully!")
 
 if __name__ == "__main__":
     main()
