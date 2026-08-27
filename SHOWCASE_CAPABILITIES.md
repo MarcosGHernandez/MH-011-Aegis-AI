@@ -10,9 +10,21 @@
 
 ---
 
-## 1. Matriz de Monitoreo C4 y Supervisión Multicámara
+## 📸 Galería de Mockups para Publicación y Redes Sociales
 
-La consola central permite la orquestación y streaming simultáneo de flujos de video heterogéneos (Webcams USB directas, cámaras IP, flujos RTSP y cámaras móviles DroidCam en HD) con latencia imperceptible.
+````carousel
+![Banner de Presentación para Redes Sociales](docs/assets/device_mockups/mockup_social_media_showcase_banner.jpg)
+<!-- slide -->
+![Consola C4 en Monitor de Estudio - Flujos de Video en Vivo](docs/assets/device_mockups/mockup_dual_video_studio_display.jpg)
+<!-- slide -->
+![Estación Táctica Portátil en MacBook Pro](docs/assets/device_mockups/mockup_dual_video_macbook_pro.jpg)
+<!-- slide -->
+![Matriz Multicámara y Telemetría en Vivo](docs/assets/device_mockups/mockup_dual_video_matrix_scrolled.jpg)
+<!-- slide -->
+![Bóveda Forense de Evidencias](docs/assets/device_mockups/mockup_real_evidence_vault.jpg)
+<!-- slide -->
+![Editor de Zonas RoI](docs/assets/device_mockups/mockup_real_roi_editor.jpg)
+````
 
 ### Capacidades Técnicas del Módulo C4:
 - **Transmisión MJPEG Continua a 30 FPS**: Protocolo multipart estándar con encabezados `Content-Length` y control estricto de caché.
